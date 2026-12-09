@@ -33,7 +33,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col px-6 pb-8 pt-16">
+    <main className="flex min-h-dvh flex-col px-6 pb-safe-cta pt-safe">
       <div className="flex flex-col items-center gap-3 text-center">
         <RunnerMark tile={60} icon={30} radius={18} />
         <h1 className="font-display text-2xl font-bold text-ink">Welcome back</h1>

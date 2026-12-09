@@ -121,6 +121,10 @@
        devices that report none. */
     padding-bottom: max(0.5rem, calc(env(safe-area-inset-bottom) - 0.375rem));
   }
+  /* Generous bottom padding for full-screen pages with a CTA at the bottom. */
+  .pb-safe-cta {
+    padding-bottom: max(2rem, calc(env(safe-area-inset-bottom) + 0.9rem));
+  }
 }
 
 /* Welcome-tour screen cross-fade */
