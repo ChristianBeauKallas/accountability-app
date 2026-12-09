@@ -148,7 +148,7 @@ export default function SetupPage() {
       className="relative flex h-dvh flex-col"
       style={{ background: "linear-gradient(180deg, rgb(var(--c-accent-soft)), rgb(var(--c-ground)) 40%)" }}
     >
-      <div className="flex shrink-0 items-center gap-3 px-5 pb-1 pt-4">
+      <div className="flex shrink-0 items-center gap-3 px-5 pb-1 pt-safe">
         {idx > 0 ? (
           <button onClick={back} aria-label="Back" className="grid h-[30px] w-[30px] place-items-center rounded-[9px] border border-border bg-surface text-ink">
             ‹
@@ -164,7 +164,7 @@ export default function SetupPage() {
       </div>
 
       <div key={step} className="flex-1 overflow-y-auto">
-        <div className="animate-tour-screen flex min-h-full flex-col px-[26px] pb-7 pt-5">
+        <div className="animate-tour-screen flex min-h-full flex-col px-[26px] pb-safe-cta pt-5">
           {isQuestion && (
             <Question
               k={k}

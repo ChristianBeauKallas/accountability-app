@@ -91,7 +91,7 @@ export function Landing() {
 
       {step === 0 ? (
         /* ---------- hero ---------- */
-        <div className="relative z-10 flex flex-1 flex-col px-[30px] pb-9 pt-12 text-center">
+        <div className="relative z-10 flex flex-1 flex-col px-[30px] pb-safe-cta pt-safe text-center">
           <div className="flex flex-col items-center gap-0.5">
             <div className="font-display text-base font-bold tracking-[0.04em] text-accent">wlns</div>
             <div className="text-[0.64rem] font-semibold uppercase tracking-[0.18em] text-muted">
@@ -119,7 +119,7 @@ export function Landing() {
       ) : (
         /* ---------- explainer ---------- */
         <div className="relative z-10 flex flex-1 flex-col">
-          <div className="flex shrink-0 items-center gap-3 px-5 pb-1 pt-4">
+          <div className="flex shrink-0 items-center gap-3 px-5 pb-1 pt-safe">
             <button
               onClick={back}
               aria-label="Back"
@@ -135,7 +135,7 @@ export function Landing() {
           </div>
 
           <div key={step} className="flex-1 overflow-y-auto">
-            <div className="animate-tour-screen flex min-h-full flex-col px-[26px] pb-7 pt-5">
+            <div className="animate-tour-screen flex min-h-full flex-col px-[26px] pb-safe-cta pt-5">
               {slide!.mark && <RunnerMark tile={56} icon={28} radius={18} className="mb-5" />}
 
               <div className="font-display text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-accent">
