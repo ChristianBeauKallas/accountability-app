@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { AVATAR_PHOTO, compressImage, imageExtension } from "@/lib/image-compress";
 
 // Shared by the create-a-group and join-a-group flows.
 
@@ -36,8 +37,9 @@ export async function uploadAvatar(
   photo: File | null,
 ): Promise<string | null> {
   if (!photo) return null;
-  const path = `${userId}/avatars/${Date.now()}`;
+  const file = await compressImage(photo, AVATAR_PHOTO);
+  const path = `${userId}/avatars/${Date.now()}${imageExtension(file)}`;
   const bucket = supabase.storage.from("wellness");
-  const { error } = await bucket.upload(path, photo, { upsert: true, contentType: photo.type });
+  const { error } = await bucket.upload(path, file, { upsert: true, contentType: file.type });
   return error ? null : bucket.getPublicUrl(path).data.publicUrl;
 }

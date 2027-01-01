@@ -158,7 +158,7 @@ export function PostMenu({
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
               placeholder="Morning run before work"
-              className="mt-1.5 w-full rounded-btn border border-border bg-chip px-3 py-2.5 text-[0.9rem] text-ink outline-none placeholder:text-muted focus:border-accent"
+              className="mt-1.5 w-full rounded-btn border border-border bg-chip px-3 py-2.5 text-[0.9rem] text-ink outline-none placeholder:text-muted-2 focus:border-accent"
             />
 
             <label className="mt-3 block pl-0.5 text-[0.76rem] font-semibold text-body-2">Location</label>
@@ -166,7 +166,7 @@ export function PostMenu({
               value={spot}
               onChange={(e) => setSpot(e.target.value)}
               placeholder="Add a spot"
-              className="mt-1.5 w-full rounded-btn border border-border bg-chip px-3 py-2.5 text-[0.9rem] text-ink outline-none placeholder:text-muted focus:border-accent"
+              className="mt-1.5 w-full rounded-btn border border-border bg-chip px-3 py-2.5 text-[0.9rem] text-ink outline-none placeholder:text-muted-2 focus:border-accent"
             />
 
             <label className="mt-3 block pl-0.5 text-[0.76rem] font-semibold text-body-2">How long did you move?</label>

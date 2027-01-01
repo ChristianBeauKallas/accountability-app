@@ -92,7 +92,7 @@ export default async function ProfilePage() {
       </header>
 
       <div className="flex-1 overflow-y-auto overscroll-y-contain">
-        <div className="flex flex-col gap-3.5 p-[18px]">
+        <div className="flex flex-col gap-3.5 p-[18px] pb-10">
           {/* identity */}
           <div className="flex items-center gap-3">
             <Avatar name={member.name} src={member.avatar_url} size={52} />

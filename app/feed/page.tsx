@@ -171,7 +171,7 @@ function EmptyFeed() {
       <RunnerMark tile={48} icon={24} radius={14} />
       <div>
         <p className="font-display text-base font-bold text-ink">No check-ins yet</p>
-        <p className="mt-1 text-sm text-body-2">Be the first to check in — it only takes a few taps.</p>
+        <p className="mt-1 text-balance text-sm text-body-2">Be the first to check in — it only takes a few taps.</p>
       </div>
       <Link
         href="/log"

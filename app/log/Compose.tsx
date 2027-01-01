@@ -7,9 +7,11 @@ import { createClient } from "@/lib/supabase/client";
 import { BobLoader } from "@/components/wellness/BobLoader";
 import { Input, Textarea } from "@/components/ui/Field";
 import { NumberInput } from "@/components/ui/NumberInput";
+import { CHECKIN_PHOTO, compressImage, imageExtension } from "@/lib/image-compress";
 import { MAX_DURATION, MIN_DURATION } from "@/lib/wellness";
 
 const MAX_PHOTOS = 4;
+const DURATION_PRESETS = [15, 30, 45, 60];
 
 export function Compose({
   programId,
@@ -87,8 +89,8 @@ export function Compose({
     const stamp = Date.now();
     const photo_urls: string[] = [];
     for (let i = 0; i < photos.length; i++) {
-      const { file } = photos[i];
-      const path = `${user.id}/checkins/${stamp}-${i}`;
+      const file = await compressImage(photos[i].file, CHECKIN_PHOTO);
+      const path = `${user.id}/checkins/${stamp}-${i}${imageExtension(file)}`;
       const { error: upErr } = await supabase.storage
         .from("wellness")
         .upload(path, file, { contentType: file.type });
@@ -280,6 +282,19 @@ export function Compose({
               >
                 +
               </button>
+            </div>
+            <div role="group" aria-label="Quick durations in minutes" className="mt-1 flex gap-2">
+              {DURATION_PRESETS.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setDur(m)}
+                  aria-pressed={dur === m}
+                  className={`min-h-[44px] flex-1 rounded-pill border px-2 text-[0.84rem] font-semibold transition-colors ${dur === m ? "border-accent bg-accent-soft text-accent" : "border-border bg-chip text-body-2"}`}
+                >
+                  {m} min
+                </button>
+              ))}
             </div>
           </div>
         </div>
