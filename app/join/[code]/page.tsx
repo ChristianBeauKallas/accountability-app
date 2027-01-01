@@ -40,7 +40,7 @@ export default async function JoinPage({ params }: { params: { code: string } })
 
   return (
     <JoinForm
-      programId={program.id}
+      inviteCode={params.code}
       programName={program.name}
       daysGoal={program.days_goal}
       minsPerDay={program.mins_per_day}

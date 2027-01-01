@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { TabBar } from "@/components/wellness/TabBar";
 import { PostCard } from "@/components/wellness/PostCard";
 import { ReplayTutorial } from "@/components/wellness/ReplayTutorial";
+import { ChangePassword } from "@/components/wellness/ChangePassword";
 import { AppTour } from "@/components/wellness/AppTour";
 import { buildReactionMap, type ReactionRow } from "@/lib/reactions";
 
@@ -180,7 +181,7 @@ export default async function ProfilePage() {
           </div>
           {posts.length === 0 ? (
             <div className="rounded-card border border-dashed border-border bg-surface px-5 py-8 text-center text-sm text-body-2">
-              No check-ins yet. Tap the ＋ to log your first.
+              No check-ins yet. Tap the ＋ to check in.
             </div>
           ) : (
             <div className="flex flex-col gap-3.5">
@@ -209,6 +210,7 @@ export default async function ProfilePage() {
           <div className="pt-1">
             <ReplayTutorial />
           </div>
+          <ChangePassword />
           <form action="/auth/signout" method="post">
             <button className="w-full rounded-btn border border-border bg-surface py-2.5 text-sm font-semibold text-muted">
               Log out

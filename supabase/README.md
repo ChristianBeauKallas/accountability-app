@@ -1,70 +1,58 @@
-# Athletx — Supabase setup
+# wlns — Supabase setup
 
-## Reusing an existing project? Wipe it first ⚠️
+## ⚠️ Do not run `reset-all.sql` on production
 
-If you're pointing Athletx at a Supabase project that already ran another app
-(e.g. the old "Get Better" app), run **`reset-all.sql` first**. It is
-**destructive and irreversible** — it drops the entire `public` schema and
-deletes every auth user. Only do this on a project whose data you're done
-with. (A fresh/empty project does not need it — skip straight to the schema.)
-
-Order when reusing a project:
-
-1. `reset-all.sql` — wipes old tables, functions, triggers, and all users.
-2. the four files below, in order.
+`reset-all.sql` is **destructive legacy SQL**. It drops the entire `public`
+schema and deletes every auth user, and it can't be undone. Nothing in the
+wlns setup needs it. `seed.sql`, `seed_demo.sql` and migrations `0001`–`0028`
+also belong to an older, archived app; wlns doesn't use them.
 
 ## Apply the schema
 
-Run these in the Supabase SQL editor (or `psql`) **in order**:
+Everything wlns uses is prefixed `wl_`. Run these **in order** in the Supabase
+SQL editor (or with `psql`). Each one is safe to re-run.
 
-1. `migrations/0001_schema.sql` — tables, enums, triggers (incl. auto-profile
-   on signup).
-2. `migrations/0002_rls.sql` — Row Level Security policies.
-3. `migrations/0003_onboarding.sql` — onboarding completion flag.
-4. `migrations/0004_player_need_visibility.sql` — players can read needs
-   they've applied to (keeps closed needs visible in the Tracker).
-5. `migrations/0005_posts.sql` — player Updates/Highlights posts + the
-   `player-media` Storage bucket.
-6. `migrations/0006_player_prefs.sql` — player recruiting preferences
-   (levels / states / climate) that filter the Fits feed.
-7. `migrations/0007_program_profile.sql` — program profile fields (record,
-   enrollment, min GPA) + `program_posts` (Updates / Facilities).
-8. `migrations/0008_social.sql` — follows, verified/recruiting-pitch fields,
-   and notification triggers (program update → followers/applicants; coach
-   interest → player).
-9. `seed.sql` — demo programs, needs, players, applications, posts, follows.
+| Migration | What it does |
+|---|---|
+| `0029_wellness.sql` | Programs, members and check-ins; RLS and helper functions; public `wellness` storage bucket |
+| `0030_reactions.sql` | Emoji reactions on check-ins |
+| `0031_program_by_code_rules.sql` | Invite lookup also returns the program's rules |
+| `0032_checkin_photos.sql` | Multiple photos per check-in (`photo_urls`) |
+| `0033_security_hardening.sql` | Locks down membership, check-in and storage writes; adds the create/join RPCs |
 
-The seed is safe to re-run; it clears its own rows first.
+Deploy `0033` **together with** the matching app version. The app's setup and
+join screens need its RPCs, and older app versions can't create or join groups
+once it is applied.
 
-## The anti-spam guarantee (enforced in RLS)
+If `0033` warns about check-ins with a duration outside 1–1440 minutes, fix
+those rows and re-run it to finish validating the constraint.
 
-- **Nobody browses players.** A player row/profile is readable only by the
-  player themselves and by a coach **after** that player has applied to one of
-  the coach's program needs.
-- Players can read **open** needs, program pages, and their **own**
-  applications — nothing about other players.
-- Coaches read applications to **their** program's needs, and only the
-  profiles of players who applied.
+## Security model
 
-## Demo accounts
+- Members are only created by `wl_create_program_and_admin` (caller becomes
+  admin) and `wl_join_program_by_code` (needs a valid invite code, never admin).
+  Direct inserts into `wl_members` are denied.
+- Members can edit their own row, but not `is_admin` or `program_id`.
+- Members only see data from their own program, and only edit their own check-ins.
+- Files in the `wellness` bucket are publicly readable. Users can only write
+  under `<their user id>/`, e.g. `<uid>/avatars/…` and `<uid>/checkins/…`.
 
-All seeded accounts use the password **`athletxdemo`** (and email magic-link
-once SMTP/OAuth is configured in Phase 3):
+## Auth settings
 
-| Email | Role | Notes |
-|---|---|---|
-| `coach@seed.athletx` | coach | staffs **Cowley College** — populated inbox |
-| `coach2@seed.athletx` | coach | staffs **Washburn University** |
-| `player1@seed.athletx` … `player40@seed.athletx` | player | various positions / states |
+In **Authentication → URL Configuration**, set the Site URL and add
+`https://<your-domain>/auth/callback**` to the redirect allow list (plus
+`http://localhost:3000/auth/callback**` for development). Password reset emails
+need this to reach `/reset-password`.
+
+The app requires passwords of at least 8 characters; set the same minimum in
+the Supabase email provider settings so it is enforced on the server too.
 
 ## Environment variables
-
-The app reads (added in Phase 3):
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=...
 NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 ```
 
-Set them in `.env.local` for development and in Vercel project settings for
+Set them in `.env.local` for development and in the Vercel project settings for
 deploys. Never commit real keys.

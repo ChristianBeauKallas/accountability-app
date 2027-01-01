@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { MAX_DURATION, MIN_DURATION, storagePathFromUrl } from "@/lib/wellness";
+import { NumberInput } from "@/components/ui/NumberInput";
 
 function DotsIcon() {
   return (
@@ -16,12 +18,14 @@ function DotsIcon() {
 
 export function PostMenu({
   id,
+  photoUrls,
   description,
   place,
   durationMinutes,
   minsPerDay,
 }: {
   id: string;
+  photoUrls: string[];
   description: string | null;
   place: string | null;
   durationMinutes: number;
@@ -75,12 +79,22 @@ export function PostMenu({
       setBusy(false);
       return;
     }
+    // Best effort: the check-in is already gone, so a leftover file is harmless.
+    const paths = photoUrls.map(storagePathFromUrl).filter((p): p is string => p !== null);
+    if (paths.length) {
+      try {
+        await supabase.storage.from("wellness").remove(paths);
+      } catch {
+        /* ignore */
+      }
+    }
     setBusy(false);
     setMode(null);
     router.refresh();
   }
 
   const qualifies = dur >= minsPerDay;
+  const blank = photoUrls.length === 0 && !desc.trim();
 
   return (
     <>
@@ -158,20 +172,31 @@ export function PostMenu({
             <label className="mt-3 block pl-0.5 text-[0.76rem] font-semibold text-body-2">How long did you move?</label>
             <div className="mt-1.5 flex items-center gap-3.5">
               <button
-                onClick={() => setDur((d) => Math.max(5, d - 5))}
-                aria-label="less"
-                className="h-10 w-10 flex-none rounded-btn border border-border bg-surface text-xl text-ink"
+                type="button"
+                onClick={() => setDur((d) => Math.max(MIN_DURATION, d - 5))}
+                disabled={dur <= MIN_DURATION}
+                aria-label="Decrease duration"
+                className="h-10 w-10 flex-none rounded-btn border border-border bg-surface text-xl text-ink disabled:opacity-40"
               >
                 −
               </button>
               <div className="min-w-[88px] text-center">
-                <span className="font-display text-[1.5rem] font-bold text-ink">{dur}</span>
+                <NumberInput
+                  value={dur}
+                  min={MIN_DURATION}
+                  max={MAX_DURATION}
+                  onChange={setDur}
+                  aria-label="Duration in minutes"
+                  className="w-[88px] rounded-btn border border-border bg-chip text-center font-display text-[1.5rem] font-bold leading-snug text-ink outline-none focus:border-accent"
+                />
                 <span className="block text-[0.66rem] font-semibold text-muted">minutes</span>
               </div>
               <button
-                onClick={() => setDur((d) => d + 5)}
-                aria-label="more"
-                className="h-10 w-10 flex-none rounded-btn border border-border bg-surface text-xl text-ink"
+                type="button"
+                onClick={() => setDur((d) => Math.min(MAX_DURATION, d + 5))}
+                disabled={dur >= MAX_DURATION}
+                aria-label="Increase duration"
+                className="h-10 w-10 flex-none rounded-btn border border-border bg-surface text-xl text-ink disabled:opacity-40"
               >
                 +
               </button>
@@ -180,6 +205,7 @@ export function PostMenu({
               )}
             </div>
 
+            {blank && <p className="mt-3 text-[0.76rem] text-muted">Add a short note — this check-in has no photo.</p>}
             {err && <p className="mt-3 text-sm text-danger">{err}</p>}
 
             <div className="mt-5 flex gap-2.5">
@@ -191,7 +217,7 @@ export function PostMenu({
               </button>
               <button
                 onClick={save}
-                disabled={busy}
+                disabled={busy || blank}
                 className="h-11 flex-1 rounded-btn bg-accent font-display text-sm font-semibold text-surface disabled:opacity-50"
               >
                 {busy ? "Saving…" : "Save"}

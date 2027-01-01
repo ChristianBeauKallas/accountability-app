@@ -177,7 +177,7 @@ function EmptyFeed() {
         href="/log"
         className="mt-1 flex h-10 items-center justify-center rounded-cta bg-accent px-5 font-display text-sm font-semibold text-surface transition-colors hover:bg-accent-dark"
       >
-        Log your movement
+        Check in
       </Link>
     </div>
   );

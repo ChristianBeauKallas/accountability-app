@@ -6,6 +6,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { BobLoader } from "@/components/wellness/BobLoader";
 import { Input, Textarea } from "@/components/ui/Field";
+import { NumberInput } from "@/components/ui/NumberInput";
+import { MAX_DURATION, MIN_DURATION } from "@/lib/wellness";
 
 const MAX_PHOTOS = 4;
 
@@ -71,10 +73,7 @@ export function Compose({
 
   async function post() {
     setErr(null);
-    if (!photos.length) {
-      setErr("Add a photo of your workout first.");
-      return;
-    }
+    if (!hasContent) return;
     setBusy(true);
     const supabase = createClient();
     const {
@@ -89,7 +88,7 @@ export function Compose({
     const photo_urls: string[] = [];
     for (let i = 0; i < photos.length; i++) {
       const { file } = photos[i];
-      const path = `${user.id}/checkin-${stamp}-${i}`;
+      const path = `${user.id}/checkins/${stamp}-${i}`;
       const { error: upErr } = await supabase.storage
         .from("wellness")
         .upload(path, file, { contentType: file.type });
@@ -106,8 +105,8 @@ export function Compose({
     const { error } = await supabase.from("wl_checkins").insert({
       member_id: user.id,
       program_id: programId,
-      photo_url: photo_urls[0],
-      photo_urls,
+      photo_url: photo_urls[0] ?? null,
+      photo_urls: photo_urls.length ? photo_urls : null,
       lat: coords?.lat ?? null,
       lng: coords?.lng ?? null,
       place: place.trim() || null,
@@ -124,6 +123,7 @@ export function Compose({
   }
 
   const qualifies = dur >= minsPerDay;
+  const hasContent = photos.length > 0 || desc.trim().length > 0;
 
   return (
     <main className="relative flex h-dvh flex-col">
@@ -134,12 +134,16 @@ export function Compose({
         >
           Cancel
         </Link>
-        <h1 className="font-display text-base font-bold text-ink">Log movement</h1>
+        <h1 className="font-display text-base font-bold text-ink">Check in</h1>
         <span aria-hidden />
       </header>
 
       <div className="flex-1 overflow-y-auto overscroll-y-contain">
         <div className="flex flex-col gap-3.5 p-[18px]">
+          <p className="pl-0.5 text-[0.76rem] text-muted">
+            Add <b className="font-semibold text-body-2">a photo or a short note</b>, plus how long you moved.
+          </p>
+
           {/* photos */}
           {photos.length === 0 ? (
             <button
@@ -200,7 +204,7 @@ export function Compose({
 
           {/* location */}
           <div className="flex flex-col gap-2">
-            <label className="pl-0.5 text-[0.76rem] font-semibold text-body-2">
+            <label htmlFor="checkin-place" className="pl-0.5 text-[0.76rem] font-semibold text-body-2">
               Tag a location <span className="font-normal text-muted">· optional</span>
             </label>
             <div className="flex gap-2">
@@ -216,6 +220,7 @@ export function Compose({
                 {locating ? "Locating…" : coords ? "Location set" : "Use my location"}
               </button>
               <Input
+                id="checkin-place"
                 placeholder="Add a spot"
                 value={place}
                 onChange={(e) => setPlace(e.target.value)}
@@ -226,8 +231,12 @@ export function Compose({
 
           {/* description */}
           <div className="flex flex-col gap-2">
-            <label className="pl-0.5 text-[0.76rem] font-semibold text-body-2">What did you do?</label>
+            <label htmlFor="checkin-note" className="pl-0.5 text-[0.76rem] font-semibold text-body-2">
+              What did you do?{" "}
+              <span className="font-normal text-muted">· {photos.length ? "optional" : "required without a photo"}</span>
+            </label>
             <Textarea
+              id="checkin-note"
               rows={2}
               placeholder="Morning run before work"
               value={desc}
@@ -238,23 +247,36 @@ export function Compose({
 
           {/* duration */}
           <div className="flex flex-col gap-2">
-            <label className="pl-0.5 text-[0.76rem] font-semibold text-body-2">How long did you move?</label>
+            <label htmlFor="checkin-duration" className="pl-0.5 text-[0.76rem] font-semibold text-body-2">
+              How long did you move? <span className="font-normal text-muted">· required</span>
+            </label>
             <div className="flex items-center gap-3.5">
               <button
-                onClick={() => setDur((d) => Math.max(5, d - 5))}
-                aria-label="less"
-                className="h-10 w-10 flex-none rounded-btn border border-border bg-surface text-xl text-ink"
+                type="button"
+                onClick={() => setDur((d) => Math.max(MIN_DURATION, d - 5))}
+                disabled={dur <= MIN_DURATION}
+                aria-label="Decrease duration"
+                className="h-10 w-10 flex-none rounded-btn border border-border bg-surface text-xl text-ink disabled:opacity-40"
               >
                 −
               </button>
               <div className="min-w-[92px] text-center">
-                <span className="font-display text-[1.6rem] font-bold text-ink">{dur}</span>
+                <NumberInput
+                  id="checkin-duration"
+                  value={dur}
+                  min={MIN_DURATION}
+                  max={MAX_DURATION}
+                  onChange={setDur}
+                  className="w-[92px] rounded-btn border border-border bg-surface text-center font-display text-[1.6rem] font-bold leading-snug text-ink outline-none focus:border-accent"
+                />
                 <span className="block text-[0.68rem] font-semibold text-muted">minutes</span>
               </div>
               <button
-                onClick={() => setDur((d) => d + 5)}
-                aria-label="more"
-                className="h-10 w-10 flex-none rounded-btn border border-border bg-surface text-xl text-ink"
+                type="button"
+                onClick={() => setDur((d) => Math.min(MAX_DURATION, d + 5))}
+                disabled={dur >= MAX_DURATION}
+                aria-label="Increase duration"
+                className="h-10 w-10 flex-none rounded-btn border border-border bg-surface text-xl text-ink disabled:opacity-40"
               >
                 +
               </button>
@@ -268,7 +290,9 @@ export function Compose({
         {err && <p className="mb-2 text-sm text-danger">{err}</p>}
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 text-[0.76rem] font-semibold leading-snug">
-            {qualifies ? (
+            {!hasContent ? (
+              <span className="text-muted">Add a photo or a short note to post</span>
+            ) : qualifies ? (
               <span className="flex items-center gap-1.5 text-accent">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M20 6 9 17l-5-5" />
@@ -283,7 +307,7 @@ export function Compose({
           </div>
           <button
             onClick={post}
-            disabled={busy}
+            disabled={busy || !hasContent}
             className="flex h-12 flex-none items-center justify-center rounded-cta bg-accent px-8 font-display text-[0.95rem] font-semibold text-surface shadow-[0_6px_16px_rgb(var(--c-accent)/0.35)] transition-colors hover:bg-accent-dark disabled:opacity-50"
           >
             Post
@@ -300,7 +324,7 @@ export function Compose({
               <path d="M20 6 9 17l-5-5" />
             </svg>
           </div>
-          <h2 className="font-display text-[1.4rem] font-bold text-ink">Logged!</h2>
+          <h2 className="font-display text-[1.4rem] font-bold text-ink">Checked in!</h2>
           <p className="max-w-[16rem] text-sm leading-relaxed text-body-2">
             {qualifies
               ? `Nice work — that's a qualifying day (${minsPerDay}+ min).`

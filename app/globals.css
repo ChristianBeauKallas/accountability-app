@@ -127,11 +127,12 @@
   }
 }
 
-/* Welcome-tour screen cross-fade */
+/* Welcome-tour screen cross-fade. Moves down into place: starting below the
+   resting position would overflow the scroll container and flash a scrollbar. */
 @keyframes tourScreenIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;

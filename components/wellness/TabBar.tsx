@@ -36,7 +36,7 @@ export function TabBar() {
         <HomeIcon />
         Feed
       </Link>
-      <Link href="/log" aria-label="Log a workout" className="flex-none">
+      <Link href="/log" aria-label="Check in" className="flex-none">
         <span className="-mt-2 grid h-[46px] w-[46px] place-items-center rounded-[15px] bg-accent text-surface shadow-[0_6px_16px_rgb(var(--c-accent)/0.4)]">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
             <path d="M12 5v14M5 12h14" />

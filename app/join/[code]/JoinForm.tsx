@@ -6,20 +6,23 @@ import { createClient } from "@/lib/supabase/client";
 import { formatHours, formatMoney } from "@/lib/wellness";
 import { RunnerMark } from "@/components/wellness/Runner";
 import { BobLoader } from "@/components/wellness/BobLoader";
-import { Input } from "@/components/ui/Field";
+import { Field, Input } from "@/components/ui/Field";
+import { PasswordInput } from "@/components/ui/PasswordInput";
+import { ensureAccount, uploadAvatar } from "@/lib/onboarding";
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from "@/lib/password";
 
 type Step = "welcome" | "how" | "checkin" | "account";
 const ORDER: Step[] = ["welcome", "how", "checkin", "account"];
 
 export function JoinForm({
-  programId,
+  inviteCode,
   programName,
   daysGoal,
   minsPerDay,
   bankHours,
   bonusCents,
 }: {
-  programId: string;
+  inviteCode: string;
   programName: string;
   daysGoal: number;
   minsPerDay: number;
@@ -48,41 +51,27 @@ export function JoinForm({
     setPhotoURL(f ? URL.createObjectURL(f) : null);
   }
 
-  async function join() {
+  async function join(e: React.FormEvent) {
+    e.preventDefault();
     setErr(null);
     setBusy(true);
     const supabase = createClient();
 
-    const { data: signUp, error: suErr } = await supabase.auth.signUp({ email: email.trim(), password: pw });
-    if (suErr) {
+    const account = await ensureAccount(supabase, email, pw);
+    if (account.error !== null) {
       setBusy(false);
-      setErr(suErr.message);
+      setErr(account.error);
       return;
     }
-    if (!signUp.session) {
-      setBusy(false);
-      setErr("Account created — check your email to confirm, then log in. (Testing: turn off email confirmation in Supabase.)");
-      return;
-    }
-    const uid = signUp.user!.id;
 
-    let avatar_url: string | null = null;
-    if (photo) {
-      const path = `${uid}/avatar-${Date.now()}`;
-      const { error: upErr } = await supabase.storage.from("wellness").upload(path, photo, { upsert: true, contentType: photo.type });
-      if (!upErr) avatar_url = supabase.storage.from("wellness").getPublicUrl(path).data.publicUrl;
-    }
-
-    const { error: mErr } = await supabase.from("wl_members").insert({
-      id: uid,
-      program_id: programId,
-      name: name.trim() || "New member",
-      avatar_url,
-      is_admin: false,
+    const { error } = await supabase.rpc("wl_join_program_by_code", {
+      p_code: inviteCode,
+      p_display_name: name.trim(),
+      p_avatar_url: await uploadAvatar(supabase, account.userId, photo),
     });
-    if (mErr) {
+    if (error) {
       setBusy(false);
-      setErr(mErr.message);
+      setErr(error.message);
       return;
     }
 
@@ -90,8 +79,9 @@ export function JoinForm({
     router.refresh();
   }
 
-  const Cta = ({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) => (
+  const Cta = ({ label, onClick, disabled }: { label: string; onClick?: () => void; disabled?: boolean }) => (
     <button
+      type={onClick ? "button" : "submit"}
       onClick={onClick}
       disabled={disabled}
       className="flex h-[52px] w-full items-center justify-center rounded-cta bg-accent font-display font-semibold text-surface transition-colors hover:bg-accent-dark disabled:opacity-50"
@@ -118,7 +108,7 @@ export function JoinForm({
         </div>
       )}
 
-      <div key={step} className="flex-1 overflow-y-auto">
+      <div key={step} className="flex-1 overflow-y-auto overflow-x-hidden">
         <div className="animate-tour-screen flex min-h-full flex-col px-[26px] pb-safe-cta pt-5">
           {step === "welcome" && (
             <>
@@ -176,7 +166,7 @@ export function JoinForm({
           )}
 
           {step === "account" && (
-            <>
+            <form onSubmit={join} className="flex flex-1 flex-col">
               <div className="font-display text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-accent">Join {programName}</div>
               <h2 className="mt-1.5 font-display text-[2rem] font-bold leading-[1.07] tracking-tight text-ink">
                 Create your profile.
@@ -197,14 +187,20 @@ export function JoinForm({
                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={pickPhoto} />
               </div>
               <div className="mt-4 flex flex-col gap-3">
-                <Input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-                <Input type="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-                <Input type="password" placeholder="Create a password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
+                <Field label="Your name" htmlFor="name">
+                  <Input id="name" name="name" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+                </Field>
+                <Field label="Email" htmlFor="email">
+                  <Input id="email" name="email" type="email" required placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+                </Field>
+                <Field label="Password" htmlFor="password" hint={PASSWORD_HINT}>
+                  <PasswordInput id="password" name="password" required minLength={MIN_PASSWORD_LENGTH} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
+                </Field>
               </div>
               {err && <p className="mt-3 text-sm text-danger">{err}</p>}
               <div className="min-h-[14px] flex-1" />
-              <Cta label={`Join ${programName}`} onClick={join} disabled={busy || !name.trim() || !email.trim() || pw.length < 6} />
-            </>
+              <Cta label={`Join ${programName}`} disabled={busy || !name.trim() || !email.trim() || pw.length < MIN_PASSWORD_LENGTH} />
+            </form>
           )}
         </div>
       </div>

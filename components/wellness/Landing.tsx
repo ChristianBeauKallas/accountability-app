@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Input } from "@/components/ui/Field";
 import { RunnerIcon, RunnerMark } from "./Runner";
 
 const RULES = [
@@ -91,14 +92,14 @@ export function Landing() {
 
       {step === 0 ? (
         /* ---------- hero ---------- */
-        <div className="relative z-10 flex flex-1 flex-col px-[30px] pb-safe-cta pt-safe text-center">
+        <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-[30px] pb-safe-cta pt-safe text-center">
           <div className="flex flex-col items-center gap-0.5">
             <div className="font-display text-base font-bold tracking-[0.04em] text-accent">wlns</div>
             <div className="text-[0.64rem] font-semibold uppercase tracking-[0.18em] text-muted">
               Team wellness, made simple
             </div>
           </div>
-          <div className="flex flex-1 flex-col items-center justify-center gap-6">
+          <div className="flex flex-1 flex-col items-center justify-center gap-6 py-6">
             <RunnerMark tile={80} icon={40} radius={25} halo bob />
             <div>
               <h1 className="whitespace-pre-line font-display text-[1.95rem] font-bold leading-[1.1] tracking-tight text-ink">
@@ -111,6 +112,13 @@ export function Landing() {
           </div>
           <div className="flex flex-col items-center gap-3">
             <Cta label="See how it works" />
+            <Link
+              href="/setup"
+              className="flex h-[52px] w-full items-center justify-center rounded-cta border border-border bg-surface font-display font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+            >
+              Create my group
+            </Link>
+            <JoinTeam />
             <Link href="/login" className="p-1.5 font-semibold text-body-2 transition-colors hover:text-accent">
               Log in
             </Link>
@@ -134,7 +142,7 @@ export function Landing() {
             </div>
           </div>
 
-          <div key={step} className="flex-1 overflow-y-auto">
+          <div key={step} className="flex-1 overflow-y-auto overflow-x-hidden">
             <div className="animate-tour-screen flex min-h-full flex-col px-[26px] pb-safe-cta pt-5">
               {slide!.mark && <RunnerMark tile={56} icon={28} radius={18} className="mb-5" />}
 
@@ -164,7 +172,7 @@ export function Landing() {
                   <div className="mt-4 rounded-card border border-accent/30 bg-accent-soft p-3.5">
                     <div className="mb-1 font-display text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-accent">For example</div>
                     <p className="text-[0.86rem] leading-snug text-body-2">
-                      Exercise <b className="text-ink">12 days</b> of <b className="text-ink">30+ min</b> a month → earn{" "}
+                      <b className="text-ink">12 days</b> of <b className="text-ink">30+ min</b> workouts a month → earn{" "}
                       <b className="text-ink">4 wellness hours</b> + <b className="text-ink">$50</b>.
                     </p>
                   </div>
@@ -181,6 +189,72 @@ export function Landing() {
         </div>
       )}
     </main>
+  );
+}
+
+// Accepts a bare invite code or a whole pasted invite link.
+function parseInviteCode(input: string): string {
+  const text = input.trim();
+  const fromLink = text.match(/\/join\/([^/?#\s]+)/);
+  return (fromLink ? fromLink[1] : text).toLowerCase();
+}
+
+/* Employee entry point: "Join a team" expands into an invite-code field. */
+function JoinTeam() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const code = parseInviteCode(input);
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="p-1.5 font-semibold text-accent transition-colors hover:text-accent-dark"
+      >
+        Have an invite? Join a team
+      </button>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (code) router.push(`/join/${encodeURIComponent(code)}`);
+      }}
+      className="w-full rounded-card border border-border bg-surface p-3.5 text-left shadow-card"
+    >
+      <div className="mb-1.5 flex items-center justify-between">
+        <label htmlFor="invite-code" className="text-sm font-semibold text-ink">
+          Invite code or link
+        </label>
+        <button type="button" onClick={() => setOpen(false)} className="text-[0.78rem] font-semibold text-muted">
+          Cancel
+        </button>
+      </div>
+      <div className="flex gap-2">
+        <Input
+          id="invite-code"
+          autoFocus
+          placeholder="From your admin"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          autoComplete="off"
+        />
+        <button
+          type="submit"
+          disabled={!code}
+          className="h-11 flex-none rounded-btn bg-accent px-5 font-display text-sm font-semibold text-surface transition-colors hover:bg-accent-dark disabled:opacity-50"
+        >
+          Join
+        </button>
+      </div>
+    </form>
   );
 }
 

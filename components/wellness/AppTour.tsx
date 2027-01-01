@@ -57,8 +57,8 @@ const STEPS: StepDef[] = [
     key: "add",
     page: "feed",
     spot: "add",
-    title: "Log your activity",
-    body: "Tap the + to check in. Let's take a look at what that's like.",
+    title: "Check in",
+    body: "Tap the + whenever you've moved. Let's take a look at what that's like.",
     next: "/log?tour=log",
     prev: "/feed?tour=feed",
   },
@@ -67,7 +67,7 @@ const STEPS: StepDef[] = [
     page: "log",
     spot: null,
     title: "The check-in screen",
-    body: "Add a photo or two, tag your location, note what you did, and Post. Every check-in gets you closer to your incentive.",
+    body: "Add a photo or a short note, set your minutes, and Post. Each day you meet the daily minute goal is a qualifying day toward your monthly reward.",
     next: "/me?tour=profile",
     prev: "/feed?tour=add",
   },
@@ -76,7 +76,7 @@ const STEPS: StepDef[] = [
     page: "profile",
     spot: "profile",
     title: "Your progress",
-    body: "Track your month here: qualifying days, wellness hours banked, cash earned, and your full check-in history.",
+    body: "Track your month here: qualifying days, how close you are to your monthly reward, wellness hours banked, and your check-in history.",
     next: null,
     prev: "/log?tour=log",
   },
@@ -148,9 +148,9 @@ export function AppTour() {
     <div className="fixed inset-0 z-50">
       <div className="absolute inset-0 bg-black/55" />
 
-      {/* highlighted nav replica over the real tab bar */}
+      {/* highlighted nav replica over the real tab bar, kept to the app frame */}
       {hasNav && (
-        <div className="absolute inset-x-0 bottom-0 flex items-center justify-around border-t border-border bg-surface px-1.5 pt-3 pb-safe">
+        <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-app items-center justify-around border-t border-border bg-surface px-1.5 pt-3 pb-safe">
           <span className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-[11px] font-semibold transition ${step.spot === "feed" ? "scale-110 text-accent" : "text-muted opacity-40"}`}>
             <HomeIcon />
             Feed
@@ -167,8 +167,11 @@ export function AppTour() {
         </div>
       )}
 
-      {/* tooltip card */}
-      <div className={`absolute inset-x-0 px-5 ${hasNav ? "bottom-[88px]" : "bottom-6"}`}>
+      {/* tooltip card: above the tab bar, or (on the check-in screen) over the
+          photo area so the duration and Post controls stay visible */}
+      <div
+        className={`absolute inset-x-0 px-5 ${hasNav ? "bottom-[calc(env(safe-area-inset-bottom)+88px)]" : "top-[calc(env(safe-area-inset-top)+5.5rem)]"}`}
+      >
         <div className="mx-auto max-w-[360px] rounded-card bg-surface p-4 shadow-card">
           <div className="flex items-center justify-between">
             <div className="flex gap-1.5">
