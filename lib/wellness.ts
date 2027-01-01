@@ -175,6 +175,10 @@ export function qualifyingDaysByMember(
 // ---------------------------------------------------------------------------
 // Formatting
 // ---------------------------------------------------------------------------
+// Mirrors the wl_checkins duration constraint (0033_security_hardening.sql).
+export const MIN_DURATION = 5;
+export const MAX_DURATION = 1440;
+
 export const formatMoney = (cents: number) => {
   const dollars = cents / 100;
   return Number.isInteger(dollars) ? `$${dollars}` : `$${dollars.toFixed(2)}`;
@@ -204,13 +208,29 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
   return `${days}d ago`;
 }
 
-// Short, stable invite code from a program name + randomness.
+// Path of an object in the `wellness` bucket from its public URL, or null.
+export function storagePathFromUrl(url: string): string | null {
+  const marker = "/storage/v1/object/public/wellness/";
+  const at = url.indexOf(marker);
+  if (at < 0) return null;
+  try {
+    return decodeURIComponent(url.slice(at + marker.length).split(/[?#]/)[0]) || null;
+  } catch {
+    return null;
+  }
+}
+
+// 32 unambiguous characters (no l/o/0/1), so `byte % 32` is unbiased.
+const CODE_CHARS = "abcdefghijkmnpqrstuvwxyz23456789";
+
+// Short, stable invite code from a program name + cryptographic randomness.
 export function makeInviteCode(name: string): string {
   const slug = name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 18);
-  const rand = Math.random().toString(36).slice(2, 7);
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  const rand = Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
   return `${slug || "team"}-${rand}`;
 }

@@ -60,6 +60,7 @@ export function PostCard({
             </span>
             <PostMenu
               id={id}
+              photoUrls={photoUrls}
               description={description}
               place={place}
               durationMinutes={durationMinutes}
@@ -68,7 +69,7 @@ export function PostCard({
           </div>
         )}
       </div>
-      <div className="relative aspect-square w-full bg-chip">
+      <div className={`relative w-full bg-chip ${photoUrls.length ? "aspect-square" : "h-28"}`}>
         {photoUrls.length > 1 ? (
           <PhotoCarousel urls={photoUrls} />
         ) : photoUrls.length === 1 ? (

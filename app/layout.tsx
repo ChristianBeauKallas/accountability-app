@@ -27,6 +27,8 @@ export const metadata: Metadata = {
     title: "wlns",
     statusBarStyle: "black-translucent",
   },
+  // Next 14 only emits the deprecated apple- prefixed tag for `capable`.
+  other: { "mobile-web-app-capable": "yes" },
   icons: {
     icon: "/icon-192.png",
     apple: "/apple-touch-icon.png",

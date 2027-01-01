@@ -6,7 +6,11 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { makeInviteCode } from "@/lib/wellness";
 import { BobLoader } from "@/components/wellness/BobLoader";
-import { Input } from "@/components/ui/Field";
+import { Field, Input } from "@/components/ui/Field";
+import { NumberInput } from "@/components/ui/NumberInput";
+import { PasswordInput } from "@/components/ui/PasswordInput";
+import { ensureAccount, uploadAvatar } from "@/lib/onboarding";
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from "@/lib/password";
 
 type Step = "days" | "mins" | "hours" | "bonus" | "review" | "business" | "account";
 const ORDER: Step[] = ["days", "mins", "hours", "bonus", "review", "business", "account"];
@@ -59,11 +63,12 @@ export default function SetupPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const idx = ORDER.indexOf(step);
-  const progress = Math.round((idx / (ORDER.length - 1)) * 100);
+  const progress = Math.round(((idx + 1) / ORDER.length) * 100);
   const bump = (k: Key, dir: 1 | -1) => {
     const [min, max, s] = BOUNDS[k];
     setDraft((d) => ({ ...d, [k]: Math.min(max, Math.max(min, d[k] + dir * s)) }));
   };
+  const setValue = (k: Key, n: number) => setDraft((d) => ({ ...d, [k]: n }));
   const go = (next: Step, message: string, ms = 650) => {
     setLoader(message);
     window.setTimeout(() => {
@@ -71,7 +76,7 @@ export default function SetupPage() {
       setStep(next);
     }, ms);
   };
-  const back = () => idx > 0 && setStep(ORDER[idx - 1]);
+  const back = () => (idx > 0 ? setStep(ORDER[idx - 1]) : router.push("/"));
 
   function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0] ?? null;
@@ -79,60 +84,33 @@ export default function SetupPage() {
     setPhotoURL(f ? URL.createObjectURL(f) : null);
   }
 
-  async function createProgram() {
+  async function createProgram(e: React.FormEvent) {
+    e.preventDefault();
     setErr(null);
     setLoader("Creating your incentive group…");
     const supabase = createClient();
 
-    const { data: signUp, error: suErr } = await supabase.auth.signUp({ email: email.trim(), password: pw });
-    if (suErr) {
+    const account = await ensureAccount(supabase, email, pw);
+    if (account.error !== null) {
       setLoader(null);
-      setErr(suErr.message);
+      setErr(account.error);
       return;
     }
-    if (!signUp.session) {
-      setLoader(null);
-      setErr(
-        "Account created — check your email to confirm, then log in. (To skip this for testing, turn off email confirmation in Supabase.)",
-      );
-      return;
-    }
-    const uid = signUp.user!.id;
 
-    let avatar_url: string | null = null;
-    if (photo) {
-      const path = `${uid}/avatar-${Date.now()}`;
-      const { error: upErr } = await supabase.storage.from("wellness").upload(path, photo, { upsert: true, contentType: photo.type });
-      if (!upErr) avatar_url = supabase.storage.from("wellness").getPublicUrl(path).data.publicUrl;
-    }
-
-    const programId = crypto.randomUUID();
-    const { error: pErr } = await supabase.from("wl_programs").insert({
-      id: programId,
-      name: business.trim() || "Your Team",
-      days_goal: draft.days,
-      mins_per_day: draft.mins,
-      bank_hours_per_month: draft.hours,
-      monthly_bonus_cents: draft.bonus * 100,
-      invite_code: makeInviteCode(business || "team"),
-      created_by: uid,
+    // Creates the program and makes this user its admin in one transaction.
+    const { error } = await supabase.rpc("wl_create_program_and_admin", {
+      p_name: business.trim(),
+      p_days_goal: draft.days,
+      p_mins_per_day: draft.mins,
+      p_bank_hours_per_month: draft.hours,
+      p_monthly_bonus_cents: draft.bonus * 100,
+      p_invite_code: makeInviteCode(business),
+      p_member_name: name.trim(),
+      p_avatar_url: await uploadAvatar(supabase, account.userId, photo),
     });
-    if (pErr) {
+    if (error) {
       setLoader(null);
-      setErr(pErr.message);
-      return;
-    }
-
-    const { error: mErr } = await supabase.from("wl_members").insert({
-      id: uid,
-      program_id: programId,
-      name: name.trim() || "You",
-      avatar_url,
-      is_admin: true,
-    });
-    if (mErr) {
-      setLoader(null);
-      setErr(mErr.message);
+      setErr(error.message);
       return;
     }
 
@@ -149,21 +127,25 @@ export default function SetupPage() {
       style={{ background: "linear-gradient(180deg, rgb(var(--c-accent-soft)), rgb(var(--c-ground)) 40%)" }}
     >
       <div className="flex shrink-0 items-center gap-3 px-5 pb-1 pt-safe">
-        {idx > 0 ? (
-          <button onClick={back} aria-label="Back" className="grid h-[30px] w-[30px] place-items-center rounded-[9px] border border-border bg-surface text-ink">
-            ‹
-          </button>
-        ) : (
-          <Link href="/" aria-label="Close" className="grid h-[30px] w-[30px] place-items-center rounded-[9px] border border-border bg-surface text-ink">
-            ×
-          </Link>
-        )}
-        <div className="h-1 flex-1 overflow-hidden rounded-pill bg-track">
+        <button type="button" onClick={back} aria-label="Back" className="grid h-[30px] w-[30px] place-items-center rounded-[9px] border border-border bg-surface text-ink">
+          ‹
+        </button>
+        <div
+          role="progressbar"
+          aria-label="Setup progress"
+          aria-valuemin={1}
+          aria-valuemax={ORDER.length}
+          aria-valuenow={idx + 1}
+          className="h-1 flex-1 overflow-hidden rounded-pill bg-track"
+        >
           <div className="h-full rounded-pill bg-accent transition-[width] duration-300" style={{ width: `${progress}%` }} />
         </div>
+        <Link href="/" aria-label="Close" className="grid h-[30px] w-[30px] place-items-center rounded-[9px] border border-border bg-surface text-ink">
+          ×
+        </Link>
       </div>
 
-      <div key={step} className="flex-1 overflow-y-auto">
+      <div key={step} className="flex-1 overflow-y-auto overflow-x-hidden">
         <div className="animate-tour-screen flex min-h-full flex-col px-[26px] pb-safe-cta pt-5">
           {isQuestion && (
             <Question
@@ -171,6 +153,7 @@ export default function SetupPage() {
               value={draft[k]}
               draft={draft}
               bump={bump}
+              setValue={setValue}
               lead={
                 k === "days"
                   ? {
@@ -195,14 +178,14 @@ export default function SetupPage() {
               <div className="mt-5 rounded-card border border-border bg-gradient-to-br from-accent-soft to-surface p-4 shadow-card">
                 <div className="mb-1.5 font-display text-[0.64rem] font-semibold uppercase tracking-[0.1em] text-accent">What your team earns</div>
                 <p className="font-display text-[1.2rem] font-semibold leading-snug text-ink">
-                  <b>{draft.hours} wellness {draft.hours === 1 ? "hour" : "hours"}</b> + <b>${draft.bonus}</b> every month they exercise{" "}
-                  <b>{draft.days} {draft.days === 1 ? "day" : "days"}</b> of <b>{draft.mins}+ minutes</b>.
+                  <b>{draft.hours} wellness {draft.hours === 1 ? "hour" : "hours"}</b> + <b>${draft.bonus}</b> for every month with{" "}
+                  <b>{draft.days} {draft.days === 1 ? "day" : "days"}</b> of <b>{draft.mins}+ minute</b> workouts.
                 </p>
               </div>
 
               <div className="mt-4 rounded-card border border-border bg-surface px-4 shadow-card">
                 {[
-                  ["Days a month to qualify", `${draft.days} days`],
+                  ["Days a month to qualify", `${draft.days} ${draft.days === 1 ? "day" : "days"}`],
                   ["Minutes per day", `${draft.mins} min`],
                   ["Wellness hours banked", `${draft.hours} / month`],
                   ["Monthly cash bonus", `$${draft.bonus}`],
@@ -226,7 +209,7 @@ export default function SetupPage() {
               <h2 className="mt-1.5 font-display text-[2rem] font-bold leading-[1.06] tracking-tight text-ink">Name your group.</h2>
               <p className="mt-3 text-[0.95rem] leading-relaxed text-body-2">Your business or office name — it&apos;s what your team sees at the top of the app.</p>
               <div className="mt-5">
-                <Input placeholder="e.g. Noel Pierce Agency" value={business} onChange={(e) => setBusiness(e.target.value)} />
+                <Input aria-label="Group name" placeholder="e.g. Noel Pierce Agency" value={business} onChange={(e) => setBusiness(e.target.value)} />
               </div>
               <div className="min-h-[18px] flex-1" />
               <Cta label="Continue" disabled={!business.trim()} onClick={() => go("account", `Setting up ${business.trim() || "your team"}…`, 1000)} />
@@ -234,7 +217,7 @@ export default function SetupPage() {
           )}
 
           {step === "account" && (
-            <>
+            <form onSubmit={createProgram} className="flex flex-1 flex-col">
               <Eyebrow>Last step</Eyebrow>
               <h2 className="mt-1.5 font-display text-[2rem] font-bold leading-[1.06] tracking-tight text-ink">Create your profile.</h2>
               <p className="mt-3 text-[0.95rem] leading-relaxed text-body-2">You&apos;ll be the first member and an admin of {business.trim() || "your team"}.</p>
@@ -254,14 +237,20 @@ export default function SetupPage() {
                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={pickPhoto} />
               </div>
               <div className="mt-4 flex flex-col gap-3">
-                <Input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-                <Input type="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-                <Input type="password" placeholder="Create a password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
+                <Field label="Your name" htmlFor="name">
+                  <Input id="name" name="name" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+                </Field>
+                <Field label="Email" htmlFor="email">
+                  <Input id="email" name="email" type="email" required placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+                </Field>
+                <Field label="Password" htmlFor="password" hint={PASSWORD_HINT}>
+                  <PasswordInput id="password" name="password" required minLength={MIN_PASSWORD_LENGTH} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
+                </Field>
               </div>
               {err && <p className="mt-3 text-sm text-danger">{err}</p>}
               <div className="min-h-[16px] flex-1" />
-              <Cta label="Create my incentive group" disabled={!name.trim() || !email.trim() || pw.length < 6} onClick={createProgram} />
-            </>
+              <Cta label="Create my incentive group" disabled={loader !== null || !name.trim() || !email.trim() || pw.length < MIN_PASSWORD_LENGTH} />
+            </form>
           )}
         </div>
       </div>
@@ -280,6 +269,7 @@ function Question({
   value,
   draft,
   bump,
+  setValue,
   onNext,
   lead,
   prompt,
@@ -288,11 +278,13 @@ function Question({
   value: number;
   draft: { days: number; mins: number; hours: number; bonus: number };
   bump: (k: Key, dir: 1 | -1) => void;
+  setValue: (k: Key, n: number) => void;
   onNext: () => void;
   lead?: { title: string; sub: string };
   prompt?: string;
 }) {
   const m = QMETA[k];
+  const [min, max] = BOUNDS[k];
   return (
     <>
       {lead ? (
@@ -306,17 +298,26 @@ function Question({
       )}
 
       <div className="mt-7 flex items-center justify-center gap-[18px]">
-        <button onClick={() => bump(k, -1)} aria-label="less" className="h-[58px] w-[58px] flex-none rounded-full border border-border bg-surface text-[1.7rem] text-ink shadow-card transition-colors hover:border-accent hover:text-accent active:scale-95">
+        <button type="button" onClick={() => bump(k, -1)} disabled={value <= min} aria-label="Decrease" className="disabled:opacity-40 h-[58px] w-[58px] flex-none rounded-full border border-border bg-surface text-[1.7rem] text-ink shadow-card transition-colors hover:border-accent hover:text-accent active:scale-95">
           −
         </button>
         <div className="min-w-[120px] text-center">
-          <span className="font-display text-[3.4rem] font-bold leading-none tabular-nums text-ink">
+          <label className="flex cursor-text items-baseline justify-center border-b-2 border-border font-display text-[3.4rem] font-bold leading-none tabular-nums text-ink transition-colors focus-within:border-accent">
             {m.prefix}
-            {value}
-          </span>
+            <NumberInput
+              value={value}
+              min={min}
+              max={max}
+              onChange={(n) => setValue(k, n)}
+              aria-label={m.unit}
+              // Hug the digits when there's a prefix, so "$" sits right next to them.
+              style={{ width: m.prefix ? `${String(value).length + 0.2}ch` : 120 }}
+              className="bg-transparent text-center outline-none"
+            />
+          </label>
           <span className="mt-1.5 block text-[0.76rem] font-semibold text-muted">{m.unit}</span>
         </div>
-        <button onClick={() => bump(k, 1)} aria-label="more" className="h-[58px] w-[58px] flex-none rounded-full border border-border bg-surface text-[1.7rem] text-ink shadow-card transition-colors hover:border-accent hover:text-accent active:scale-95">
+        <button type="button" onClick={() => bump(k, 1)} disabled={value >= max} aria-label="Increase" className="disabled:opacity-40 h-[58px] w-[58px] flex-none rounded-full border border-border bg-surface text-[1.7rem] text-ink shadow-card transition-colors hover:border-accent hover:text-accent active:scale-95">
           +
         </button>
       </div>
@@ -342,14 +343,10 @@ function DealPreview({ draft, step }: { draft: { days: number; mins: number; hou
     <div className="mb-3 rounded-card border border-border bg-chip p-3.5 text-left">
       <div className="mb-1 font-display text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-accent">The deal so far</div>
       <p className="text-[0.88rem] leading-snug text-body-2">
-        Exercise <b className="text-ink">{draft.days} {draft.days === 1 ? "day" : "days"}</b>
-        {showMins && (
-          <>
-            {" of "}
-            <b className="text-ink">{draft.mins}+ min</b>
-          </>
-        )}
-        {" a month"}
+        <b className="text-ink">{draft.days} {draft.days === 1 ? "day" : "days"}</b>
+        {" of "}
+        {showMins && <b className="text-ink">{draft.mins}+ min </b>}
+        {"workouts a month"}
         {rewardShown && (
           <>
             {" → earn "}
@@ -372,9 +369,10 @@ function DealPreview({ draft, step }: { draft: { days: number; mins: number; hou
   );
 }
 
-function Cta({ label, onClick, disabled, className = "" }: { label: string; onClick: () => void; disabled?: boolean; className?: string }) {
+function Cta({ label, onClick, disabled, className = "" }: { label: string; onClick?: () => void; disabled?: boolean; className?: string }) {
   return (
     <button
+      type={onClick ? "button" : "submit"}
       onClick={onClick}
       disabled={disabled}
       className={`flex h-[52px] w-full items-center justify-center rounded-cta bg-accent font-display font-semibold text-surface transition-colors hover:bg-accent-dark disabled:opacity-50 ${className}`}
